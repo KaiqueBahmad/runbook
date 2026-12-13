@@ -63,6 +63,10 @@ func Main(args []string) int {
 	case cmdUpdate:
 		return runUpdate(os.Stdin, os.Stdout, os.Stderr)
 
+	// init makes the runbook.yml, so there is none to look for yet.
+	case cmdInit:
+		return report(runInit(in.path, os.Stdout))
+
 	// broadcast is Runbook talking to itself: start left it holding one end of
 	// a pipe, and all it needs is the address to hand what comes down it to.
 	case cmdBroadcast:
@@ -79,7 +83,7 @@ func Main(args []string) int {
 		}
 		path, err := runbookfile.Locate(dir)
 		if err != nil {
-			return report(err)
+			return report(fmt.Errorf("%w; 'runbook init' makes one here", err))
 		}
 		in.path = path
 	}

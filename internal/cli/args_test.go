@@ -90,6 +90,9 @@ func TestParseArgs(t *testing.T) {
 		{"update with an argument", []string{"update", "now"}, "", nil, "", true},
 		{"update with the flag", []string{"update", "-f", etc}, "", nil, "", true},
 		{"update with the user flag", []string{"-u", "update"}, "", nil, "", true},
+		{"init", []string{"init"}, cmdInit, nil, "", false},
+		{"init with the flag", []string{"init", "-f", etc}, cmdInit, nil, etc, false},
+		{"init with an argument", []string{"init", "api"}, "", nil, "", true},
 		{"gui with a name", []string{"gui", "api"}, "", nil, "", true},
 	}
 

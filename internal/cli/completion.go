@@ -62,7 +62,7 @@ _runbook() {
 
     case "${#seen[@]}" in
         0)
-            COMPREPLY=($(compgen -W 'gui list inspect run start stop restart status ps logs update completion iamllm' -- "$cur"))
+            COMPREPLY=($(compgen -W 'gui init list inspect run start stop restart status ps logs update completion iamllm' -- "$cur"))
             ;;
         1)
             case "${seen[0]}" in
@@ -98,6 +98,7 @@ _runbook() {
     local -a commands
     commands=(
         'gui:open the GUI control panel for the runbook.yml'
+        'init:make a runbook.yml to start from'
         'list:print the name of every command in the runbook.yml'
         'inspect:print what one command runs'
         'run:run one command in this terminal'
@@ -239,6 +240,8 @@ complete -c runbook -s f -l file -r -F -d 'runbook.yml to work on'
 complete -c runbook -s u -l user -d 'use ~/runbook.yml'
 complete -c runbook -n 'test (count (__runbook_seen)) -eq 0' -a gui \
     -d 'open the GUI control panel for the runbook.yml'
+complete -c runbook -n 'test (count (__runbook_seen)) -eq 0' -a init \
+    -d 'make a runbook.yml to start from'
 complete -c runbook -n 'test (count (__runbook_seen)) -eq 0' -a list \
     -d 'print the name of every command in the runbook.yml'
 complete -c runbook -n 'test (count (__runbook_seen)) -eq 0' -a inspect \

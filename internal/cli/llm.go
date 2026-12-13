@@ -73,6 +73,9 @@ to be standing in.
 ## The commands
 
   runbook gui           open the control panel window
+  runbook init          make a runbook.yml with one example command in the
+                        current directory, or where -f or -u says; it fails
+                        if the file is already there
   runbook list          every command in the file, with its description
   runbook inspect <name>   print what one runs, as "cd <dir> && <run>"
   runbook run <name>    run one here and wait for it
@@ -130,8 +133,8 @@ going to a terminal. It ends when the last of those commands does, and a command
 started after it began is not among them. It fails when nothing is running.
 
 Runbook keeps what it knows in a .runbook directory in the home directory of
-whoever is running it, one directory per runbook.yml. It writes nothing into the
-project itself, so a project is left exactly as it was found.
+whoever is running it, one directory per runbook.yml. Apart from the
+runbook.yml that runbook init makes, it writes nothing into the project itself.
 
 Do not run runbook gui: that opens a window and blocks until someone closes
 it. Runbook with no command at all opens nothing — it prints its help and

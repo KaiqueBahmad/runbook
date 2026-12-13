@@ -154,6 +154,15 @@ Open a new shell afterwards, or source the file you edited, and `runbook <Tab>` 
 ## Usage
 
 ```
+runbook init
+```
+
+`init` makes a `runbook.yml` in the current directory, with one example command to
+replace with your own and a header that tells whoever finds the file what it is for.
+It makes one even when a directory above already has its own, and `-f` or `-u`
+(below) put it somewhere else. A file that is already there is never overwritten.
+
+```
 runbook gui
 ```
 
@@ -214,8 +223,8 @@ also what to read before writing one.
 
 Runbook keeps what it knows in `~/.runbook`, in a directory of its own per
 runbook.yml — named after the project, with a fingerprint of the file's full path
-behind it, so that two projects called the same thing never share one. Your project
-is left exactly as it was found: Runbook writes nothing into it.
+behind it, so that two projects called the same thing never share one. Apart from
+the `runbook.yml` that `runbook init` makes, Runbook writes nothing into your project.
 
 The file has to exist before the window opens. If there's none to be found anywhere
 above you, or the path given points at a directory, Runbook says so and exits rather

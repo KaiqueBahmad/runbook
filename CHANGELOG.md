@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+- `runbook init` makes a `runbook.yml` to start from in the current directory, or where `-f` or `-u` says, with one example command and a header saying what the file is and where to read more. It never overwrites a file that is already there
+
+### Changed
+- When there is no `runbook.yml` to be found, the error points at `runbook init`
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

@@ -31,6 +31,7 @@ at all it prints this help and exits, so nothing opens until you ask for it.
 
 Commands:
   gui          open the GUI control panel for the runbook.yml
+  init         make a runbook.yml to start from, in the current directory
   list         print the name of every command in the runbook.yml
   inspect <name>
                print what one of them runs, behind a cd into its dir
@@ -51,7 +52,7 @@ Commands:
   iamllm       print what a language model needs to know about Runbook
 
 Options:
-  -f, --file     path of the runbook.yml to open
+  -f, --file     path of the runbook.yml to open, or for init to make
   -u, --user     use ~/runbook.yml
   -h, --help     print this help and exit
   -v, --version  print the version of runbook and exit`
@@ -75,6 +76,7 @@ const (
 // The commands runbook takes. An empty command prints the help.
 const (
 	cmdGUI        = "gui"
+	cmdInit       = "init"
 	cmdList       = "list"
 	cmdInspect    = "inspect"
 	cmdRun        = "run"
@@ -96,7 +98,7 @@ const (
 const cmdBroadcast = runner.BroadcastCommand
 
 // commands is every command runbook offers.
-var commands = []string{cmdGUI, cmdList, cmdInspect, cmdRun, cmdStart, cmdStop, cmdRestart, cmdStatus, cmdPS, cmdLogs, cmdUpdate, cmdCompletion, cmdIAmLLM}
+var commands = []string{cmdGUI, cmdInit, cmdList, cmdInspect, cmdRun, cmdStart, cmdStop, cmdRestart, cmdStatus, cmdPS, cmdLogs, cmdUpdate, cmdCompletion, cmdIAmLLM}
 
 // named are the commands that take the name of a command in the runbook.yml.
 var named = []string{cmdInspect, cmdRun, cmdStart, cmdStop, cmdRestart, cmdLogs}
