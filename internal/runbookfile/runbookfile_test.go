@@ -2,6 +2,7 @@ package runbookfile
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -26,6 +27,16 @@ func TestParse(t *testing.T) {
   run: npm start
 `,
 			want: []Entry{{Name: "api", Run: "npm start", Description: "", Dir: "", Env: nil}},
+		},
+		{
+			name: "a version above the commands",
+			in:   "# ours\nversion: 1\n\napi:\n  run: npm start\n",
+			want: []Entry{{Name: "api", Run: "npm start"}},
+		},
+		{
+			name: "a command called version",
+			in:   "version: 1\nversion:\n  run: npm version\n",
+			want: []Entry{{Name: "version", Run: "npm version"}},
 		},
 		{
 			name: "several commands",
@@ -297,6 +308,11 @@ func TestParseErrors(t *testing.T) {
 		{"command on the name line", "api: npm start\n", "takes no command here"},
 		{"block without a run", "api:\n  dir: services/api\n", "no run command"},
 		{"unknown field", "api:\n  runn: npm start\n", `unknown field "runn"`},
+		{"a newer version, before what it would not know", "version: 2\napi:\n  new: x\n", "reads up to 1"},
+		{"version that is not a number", "version: 0.7.0\n", "whole number"},
+		{"version zero", "version: 0\n", "whole number"},
+		{"version set twice", "version: 1\nversion: 1\n", "already set on line 1"},
+		{"version below a command", "api:\n  run: x\nversion: 1\n", "above the first command"},
 		{"run set twice", "api:\n  run: npm start\n  run: npm run dev\n", "set twice"},
 		{"run for a platform set twice", "api:\n  run.linux: a\n  run.linux: b\n", "run.linux is set twice"},
 		{"empty run for a platform", "api:\n  run: a\n  run.windows:\n", "run.windows is empty"},
@@ -485,6 +501,20 @@ func TestExampleFile(t *testing.T) {
 	}
 	if len(entries) == 0 {
 		t.Error("runbook.yml has no commands")
+	}
+}
+
+// TestFormatIsDocumented is that raising Version does not leave FORMAT.md
+// behind, which is where someone looks up what the new number accepts.
+func TestFormatIsDocumented(t *testing.T) {
+	doc, err := os.ReadFile(filepath.Join("..", "..", "FORMAT.md"))
+	if err != nil {
+		t.Fatalf("reading FORMAT.md: %v", err)
+	}
+	for v := 1; v <= Version; v++ {
+		if heading := fmt.Sprintf("\n## Version %d\n", v); !strings.Contains(string(doc), heading) {
+			t.Errorf("FORMAT.md has no section for version %d", v)
+		}
 	}
 }
 

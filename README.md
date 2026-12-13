@@ -39,6 +39,16 @@ db/reset:
     psql app < schema.sql
 ```
 
+### Format version
+
+A file can say which version of the format it is written in, above its first command:
+
+```yaml
+version: 1
+```
+
+The only version so far is `1`, and the line is optional. It is there for when the format grows: a Runbook too old for the file then says it needs updating, instead of complaining about a field it has never heard of. It is the version of the format, not the one `runbook --version` prints. What each one accepts is in [FORMAT.md](FORMAT.md).
+
 ### Different commands per platform
 
 When a command is not the same everywhere, `run` is the default and a platform that needs something else gets a `run` of its own:

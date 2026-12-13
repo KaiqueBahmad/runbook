@@ -23,6 +23,8 @@ commands of a project answer from anywhere inside it, and paths in the file are
 still read against the directory the file itself is in, not the one you happen
 to be standing in.
 
+    version: 1
+
     services/api:
       description: The Spring backend
       run: mvn spring-boot:run
@@ -41,6 +43,9 @@ to be standing in.
         createdb app
         psql app < schema.sql
 
+  version      optional. The version of the file format, not of Runbook: a
+               whole number above the first command, and 1 is the only one
+               so far. A Runbook too old for the file says so and stops.
   <name>       what the command is called. Slashes group commands into folders
                and are part of the name: the first one above is "services/api".
   run          required, unless there is a run.<platform>. The shell command,

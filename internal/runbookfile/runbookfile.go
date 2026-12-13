@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -29,6 +30,15 @@ type Entry struct {
 // Name is what the file is called. Runbook looks for it by this name, and
 // nothing else, when it is not given a path of its own.
 const Name = "runbook.yml"
+
+// Version is the version of the file format this Runbook reads, along with
+// every one before it. It goes up when the format gains something an older
+// Runbook could not read, and FORMAT.md says what that was.
+const Version = 1
+
+// keyVersion is the line that says which version a file is written in. It is
+// told from a command of the same name by having a value.
+const keyVersion = "version"
 
 const (
 	fieldRun         = "run"
@@ -106,7 +116,13 @@ func isRunField(key string) (bool, error) {
 //	  run: go build -o bin/app
 //	  run.windows: go build -o bin/app.exe
 //
-// Every one of them is checked whatever the platform, so a file that reads on
+// The file can say which version of the format it is written in, above its
+// first command, so that a Runbook too old for it says that rather than
+// tripping over what it does not know:
+//
+//	version: 1
+//
+// Every run is checked whatever the platform, so a file that reads on
 // one machine reads on all of them.
 func Parse(r io.Reader) ([]Entry, error) {
 	return parse(r, runtime.GOOS)
@@ -117,6 +133,8 @@ func parse(r io.Reader, goos string) ([]Entry, error) {
 	var (
 		entries []Entry
 		lines   = map[string]int{} // command name -> line it was opened on
+
+		versionAt int // line the version is on, 0 until there is one
 
 		current  *Entry
 		headerAt int
@@ -215,6 +233,19 @@ func parse(r io.Reader, goos string) ([]Entry, error) {
 		if indent == 0 {
 			if err := closeCurrent(); err != nil {
 				return nil, err
+			}
+			if key == keyVersion && value != "" {
+				if versionAt > 0 {
+					return nil, fmt.Errorf("line %d: %s is already set on line %d", n, keyVersion, versionAt)
+				}
+				if len(lines) > 0 {
+					return nil, fmt.Errorf("line %d: %s goes above the first command", n, keyVersion)
+				}
+				if err := checkVersion(value); err != nil {
+					return nil, fmt.Errorf("line %d: %w", n, err)
+				}
+				versionAt = n
+				continue
 			}
 			name := key // checked, not trimmed: a name carries no stray spaces
 			if err := checkName(name); err != nil {
@@ -347,6 +378,19 @@ func parse(r io.Reader, goos string) ([]Entry, error) {
 		}
 	}
 	return entries, nil
+}
+
+// checkVersion reports whether this Runbook reads the version of the format a
+// file says it is written in.
+func checkVersion(value string) error {
+	version, err := strconv.Atoi(value)
+	if err != nil || version < 1 {
+		return fmt.Errorf("%s is a whole number from 1 up, got %q", keyVersion, value)
+	}
+	if version > Version {
+		return fmt.Errorf("the file is written in %s %d of the format and this Runbook reads up to %d, 'runbook update' gets a newer one", keyVersion, version, Version)
+	}
+	return nil
 }
 
 // blockHeader reports whether a field's value opens a "|" block: the line
