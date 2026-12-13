@@ -2,11 +2,13 @@ app/start:
   description: Build into bin/ and open the window
   dir: .
   run: go build -o bin/runbook-dev ./cmd/runbook && ./bin/runbook-dev gui
+  run.windows: go build -o bin/runbook-dev.exe ./cmd/runbook && bin\runbook-dev.exe gui
 
 app/start-light:
   description: The same build in Fyne's light theme, at double size
   dir: .
   run: go build -o bin/runbook-dev ./cmd/runbook && ./bin/runbook-dev gui
+  run.windows: go build -o bin/runbook-dev.exe ./cmd/runbook && bin\runbook-dev.exe gui
   env:
     FYNE_THEME: light
     FYNE_SCALE: 2
@@ -15,16 +17,18 @@ app/help:
   description: Print the usage text of whatever the last build left in bin/
   dir: bin
   run: ./runbook-dev --help
+  run.windows: .\runbook-dev.exe --help
 
 app/install-completion:
   description: Build into bin/ and install its bash completion for this user, apart from runbook's own
   dir: .
-  run: go build -o bin/runbook-dev ./cmd/runbook && mkdir -p ~/.local/share/bash-completion/completions && ./bin/runbook-dev completion bash | sed -e 's/^_runbook()/_runbook_dev()/' -e 's/^complete -F _runbook runbook$/complete -F _runbook_dev runbook-dev/' > ~/.local/share/bash-completion/completions/runbook-dev
+  run.unix: go build -o bin/runbook-dev ./cmd/runbook && mkdir -p ~/.local/share/bash-completion/completions && ./bin/runbook-dev completion bash | sed -e 's/^_runbook()/_runbook_dev()/' -e 's/^complete -F _runbook runbook$/complete -F _runbook_dev runbook-dev/' > ~/.local/share/bash-completion/completions/runbook-dev
 
 go/build:
   description: Compile the binary into bin/ with -dev sufixe
   dir: .
   run: go build -o bin/runbook-dev ./cmd/runbook
+  run.windows: go build -o bin/runbook-dev.exe ./cmd/runbook
 
 go/test:
   description: Run every test
@@ -39,14 +43,14 @@ go/vet:
 go/vet-windows:
   description: Report suspicious code in the Windows build, its tests included
   dir: .
-  run: go vet $(go list ./internal/... | grep -vE '/(gui|cli)$')
+  run.unix: go vet $(go list ./internal/... | grep -vE '/(gui|cli)$')
   env:
     GOOS: windows
 
 go/check:
   description: Everything the CI runs, in the order it runs it
   dir: .
-  run: |
+  run.unix: |
     set -e
     unclean=$(gofmt -l ./cmd ./internal)
     [ -z "$unclean" ] || { echo "not gofmt clean:"; echo "$unclean"; exit 1; }
@@ -67,16 +71,19 @@ go/tidy:
 git/log:
   description: Show the last ten commits, one per line
   run: git log --pretty=format:'%h %s' -10
+  run.windows: git log --oneline -10
 
 demo/sleep:
   description: Sleep for twenty seconds, to try start and stop against
-  run: sleep 20
+  run.unix: sleep 20
+  run.windows: ping 127.0.0.1 -n 21 > nul
 
 demo/chatter:
   description: Count upwards forever, to try logs against
-  run: i=0; while true; do i=$((i+1)); echo "tick $i"; [ $((i % 5)) -eq 0 ] && echo "every fifth one goes to stderr" >&2; sleep 0.5; done
+  run.unix: i=0; while true; do i=$((i+1)); echo "tick $i"; [ $((i % 5)) -eq 0 ] && echo "every fifth one goes to stderr" >&2; sleep 0.5; done
+  run.windows: for /L %i in (1,1,999999) do @echo tick %i & @ping 127.0.0.1 -n 2 > nul
 
 docs/demo:
   description: Regenerate docs/img/demo.gif, needs vhs and ttyd on PATH
   dir: .
-  run: ./docs/img/demo/generate.sh
+  run.unix: ./docs/img/demo/generate.sh
