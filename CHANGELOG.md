@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.7.0] - Work In Progress
+
+### Added
+- `run.linux`, `run.macos`, `run.windows` and `run.unix` give a command a different `run` on one platform, with the plain `run` as the default for the rest. A command with no `run` for the current platform is left out of `runbook list`, completion and the GUI, and using its name says so
+
 ## [0.6.0] - 2026-10-07
 
 ### Added

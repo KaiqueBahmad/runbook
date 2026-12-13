@@ -298,6 +298,11 @@ func TestParseErrors(t *testing.T) {
 		{"block without a run", "api:\n  dir: services/api\n", "no run command"},
 		{"unknown field", "api:\n  runn: npm start\n", `unknown field "runn"`},
 		{"run set twice", "api:\n  run: npm start\n  run: npm run dev\n", "set twice"},
+		{"run for a platform set twice", "api:\n  run.linux: a\n  run.linux: b\n", "run.linux is set twice"},
+		{"empty run for a platform", "api:\n  run: a\n  run.windows:\n", "run.windows is empty"},
+		{"empty block for a platform", "api:\n  run.windows: |\n  dir: a\n", "run.windows is empty"},
+		{"unknown platform", "api:\n  run.darwin: a\n", `unknown platform "darwin"`},
+		{"a field that takes no platform", "api:\n  run: a\n  dir.windows: b\n", `unknown field "dir.windows"`},
 		{"dir set twice", "api:\n  run: npm start\n  dir: a\n  dir: b\n", "set twice"},
 		{"description set twice", "api:\n  run: x\n  description: a\n  description: b\n", "set twice"},
 		{"empty description", "api:\n  run: x\n  description:\n", "description is empty"},
@@ -333,6 +338,61 @@ func TestParseErrors(t *testing.T) {
 				t.Errorf("Parse() error = %v, want it to mention %q", err, tt.want)
 			}
 		})
+	}
+}
+
+// TestParsePlatforms is which run each platform gets. elsewhere stands for a
+// command that platform has none of.
+func TestParsePlatforms(t *testing.T) {
+	const elsewhere = ""
+	tests := []struct {
+		name                           string
+		in                             string
+		linux, darwin, windows, netbsd string
+	}{
+		{"run alone is for all of them",
+			"a:\n  run: any\n",
+			"any", "any", "any", "any"},
+		{"a platform's own wins over run, whatever the order",
+			"a:\n  run.windows: win\n  run: any\n",
+			"any", "any", "win", "any"},
+		{"unix is all but windows",
+			"a:\n  run: any\n  run.unix: unix\n",
+			"unix", "unix", "any", "unix"},
+		{"a platform's own wins over unix",
+			"a:\n  run.unix: unix\n  run.linux: linux\n  run.macos: mac\n",
+			"linux", "mac", elsewhere, "unix"},
+		{"one platform only",
+			"a:\n  run.windows: win\n",
+			elsewhere, elsewhere, "win", elsewhere},
+		{"blocks",
+			"a:\n  run.unix: |\n    one\n    two\n  run.windows: |\n    three\n",
+			"one\ntwo", "one\ntwo", "three", "one\ntwo"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for goos, run := range map[string]string{
+				"linux": tt.linux, "darwin": tt.darwin, "windows": tt.windows, "netbsd": tt.netbsd,
+			} {
+				got, err := parse(strings.NewReader(tt.in), goos)
+				if err != nil {
+					t.Fatalf("parse(%s): %v", goos, err)
+				}
+				want := []Entry{{Name: "a", Run: run, Elsewhere: run == elsewhere}}
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("parse(%s) = %+v, want %+v", goos, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestHere(t *testing.T) {
+	got := Here([]Entry{{Name: "a", Run: "x"}, {Name: "b", Elsewhere: true}, {Name: "c", Run: "y"}})
+	want := []Entry{{Name: "a", Run: "x"}, {Name: "c", Run: "y"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Here() = %+v, want %+v", got, want)
 	}
 }
 
@@ -392,6 +452,16 @@ func TestFind(t *testing.T) {
 		}
 		if got.Run != "npm start" {
 			t.Errorf("Find() = %+v, want the api entry", got)
+		}
+	})
+
+	t.Run("only for other platforms", func(t *testing.T) {
+		_, err := Find([]Entry{{Name: "lint", Elsewhere: true}}, "lint")
+		if err == nil {
+			t.Fatal("Find() error = nil, want an error")
+		}
+		if !strings.Contains(err.Error(), `"lint" has no run for `) {
+			t.Errorf("Find() error = %v, want it to say the platform has no run", err)
 		}
 	})
 

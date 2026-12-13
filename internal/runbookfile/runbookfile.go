@@ -10,6 +10,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -17,10 +19,11 @@ import (
 // Entry is one command from the runbook.yml.
 type Entry struct {
 	Name        string            // slashes group entries into folders, e.g. "services/api"
-	Run         string            // shell command
+	Run         string            // shell command, the one for this platform
 	Description string            // optional one line summary of what the command does
 	Dir         string            // optional working directory, relative to the runbook.yml's directory; the current directory if empty
 	Env         map[string]string // optional extra environment variables, nil if none
+	Elsewhere   bool              // has a run for other platforms only, so there is no Run for this one
 }
 
 // Name is what the file is called. Runbook looks for it by this name, and
@@ -33,6 +36,37 @@ const (
 	fieldDir         = "dir"
 	fieldEnv         = "env"
 )
+
+// platforms are the names a run can be written for, as in "run.windows". unix
+// is every platform but Windows, which is also where the shell is sh.
+var platforms = []string{"linux", "macos", "windows", "unix"}
+
+// runFields are the fields that can hold the command on a platform, named the
+// way Go names it, with the one that wins first: the platform's own, then
+// unix, then the plain run, which is for whatever has none of its own.
+func runFields(goos string) []string {
+	own := fieldRun + "." + platformName(goos)
+	if goos == "windows" {
+		return []string{own, fieldRun}
+	}
+	return []string{own, fieldRun + ".unix", fieldRun}
+}
+
+// isRunField reports whether a field holds a command: run, or run for one
+// platform. It is an error for it to be for a platform there is no name for.
+func isRunField(key string) (bool, error) {
+	if key == fieldRun {
+		return true, nil
+	}
+	platform, ok := strings.CutPrefix(key, fieldRun+".")
+	if !ok {
+		return false, nil
+	}
+	if !slices.Contains(platforms, platform) {
+		return false, fmt.Errorf("unknown platform %q in %q, it can be one of %s", platform, key, strings.Join(platforms, ", "))
+	}
+	return true, nil
+}
 
 // Parse reads a runbook.yml and returns the commands it lists. A command is a
 // name, and under it the fields it is made of:
@@ -64,20 +98,37 @@ const (
 //	    dropdb app
 //	    createdb app
 //	    psql app < schema.sql
+//
+// A run can also be written for one platform, as run.linux, run.macos,
+// run.windows or run.unix, which wins over the plain run there:
+//
+//	build:
+//	  run: go build -o bin/app
+//	  run.windows: go build -o bin/app.exe
+//
+// Every one of them is checked whatever the platform, so a file that reads on
+// one machine reads on all of them.
 func Parse(r io.Reader) ([]Entry, error) {
+	return parse(r, runtime.GOOS)
+}
+
+// parse is Parse for the platform Go calls goos.
+func parse(r io.Reader, goos string) ([]Entry, error) {
 	var (
 		entries []Entry
 		lines   = map[string]int{} // command name -> line it was opened on
 
 		current  *Entry
 		headerAt int
+		runs     map[string]string // the current command's run fields, by name
 
 		fieldIndent   = -1
 		envIndent     = -1
 		envPairIndent = -1
 
-		blockAt     = -1 // line the "run: |" was opened on, -1 when not in a block
-		blockIndent = -1 // indent the block's lines are written at, -1 until its first
+		blockKey    string // the run field the block belongs to
+		blockAt     = -1   // line the "run: |" was opened on, -1 when not in a block
+		blockIndent = -1   // indent the block's lines are written at, -1 until its first
 		blockLines  []string
 	)
 
@@ -89,9 +140,9 @@ func Parse(r io.Reader) ([]Entry, error) {
 			blockLines = blockLines[:len(blockLines)-1]
 		}
 		if len(blockLines) == 0 {
-			return fmt.Errorf("line %d: %s is empty", blockAt, fieldRun)
+			return fmt.Errorf("line %d: %s is empty", blockAt, blockKey)
 		}
-		current.Run = strings.Join(blockLines, "\n")
+		runs[blockKey] = strings.Join(blockLines, "\n")
 		blockAt, blockIndent, blockLines = -1, -1, nil
 		return nil
 	}
@@ -100,8 +151,15 @@ func Parse(r io.Reader) ([]Entry, error) {
 		if current == nil {
 			return nil
 		}
-		if current.Run == "" {
+		if len(runs) == 0 {
 			return fmt.Errorf("line %d: %q has no %s command", headerAt, current.Name, fieldRun)
+		}
+		current.Elsewhere = true
+		for _, field := range runFields(goos) {
+			if run, ok := runs[field]; ok {
+				current.Run, current.Elsewhere = run, false
+				break
+			}
 		}
 		entries = append(entries, *current)
 		current = nil
@@ -170,7 +228,7 @@ func Parse(r io.Reader) ([]Entry, error) {
 			}
 			lines[name] = n
 
-			current, headerAt = &Entry{Name: name}, n
+			current, headerAt, runs = &Entry{Name: name}, n, map[string]string{}
 			continue
 		}
 
@@ -207,22 +265,29 @@ func Parse(r io.Reader) ([]Entry, error) {
 			return nil, fmt.Errorf("line %d: %q is indented %d spaces, the other fields are indented %d", n, key, indent, fieldIndent)
 		}
 
-		switch key {
-		case fieldRun:
-			if current.Run != "" {
-				return nil, fmt.Errorf("line %d: %s is set twice", n, fieldRun)
+		isRun, err := isRunField(key)
+		if err != nil {
+			return nil, fmt.Errorf("line %d: %w", n, err)
+		}
+		if isRun {
+			if _, dup := runs[key]; dup {
+				return nil, fmt.Errorf("line %d: %s is set twice", n, key)
 			}
 			if value == "" {
-				return nil, fmt.Errorf("line %d: %s is empty", n, fieldRun)
+				return nil, fmt.Errorf("line %d: %s is empty", n, key)
 			}
 			if blockHeader(value) {
-				blockAt = n // the command is on the lines below, indented under this one
+				blockKey, blockAt = key, n // the command is on the lines below, indented under this one
 				continue
 			}
 			if strings.HasPrefix(value, "|") || strings.HasPrefix(value, ">") {
 				return nil, fmt.Errorf("line %d: %q is not a command; write %q on its own to put a multiline one on the lines below it", n, value, "|")
 			}
-			current.Run = value
+			runs[key] = value
+			continue
+		}
+
+		switch key {
 		case fieldDescription:
 			if current.Description != "" {
 				return nil, fmt.Errorf("line %d: %s is set twice", n, fieldDescription)
@@ -339,14 +404,39 @@ func checkName(name string) error {
 	return nil
 }
 
-// Find looks up a command by the name a runbook.yml gave it.
+// Here is the entries that have a command to run on this platform, which are
+// the ones worth offering to someone.
+func Here(entries []Entry) []Entry {
+	var here []Entry
+	for _, entry := range entries {
+		if !entry.Elsewhere {
+			here = append(here, entry)
+		}
+	}
+	return here
+}
+
+// Find looks up a command by the name a runbook.yml gave it. One that is only
+// for other platforms is an error of its own, since the name is not the
+// mistake.
 func Find(entries []Entry, name string) (Entry, error) {
 	for _, entry := range entries {
 		if entry.Name == name {
+			if entry.Elsewhere {
+				return Entry{}, fmt.Errorf("%q has no %s for %s", name, fieldRun, platformName(runtime.GOOS))
+			}
 			return entry, nil
 		}
 	}
 	return Entry{}, fmt.Errorf("no command named %q, run 'runbook list' to see them", name)
+}
+
+// platformName is what a runbook.yml calls the platform Go calls goos.
+func platformName(goos string) string {
+	if goos == "darwin" {
+		return "macos"
+	}
+	return goos
 }
 
 // Check reports whether path is a readable regular file.

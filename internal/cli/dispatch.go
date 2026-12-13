@@ -104,7 +104,7 @@ func Main(args []string) int {
 
 	switch in.cmd {
 	case cmdList:
-		runbookfile.PrintNames(os.Stdout, entries, isTerminal(os.Stdout))
+		runbookfile.PrintNames(os.Stdout, runbookfile.Here(entries), isTerminal(os.Stdout))
 		return 0
 
 	case cmdInspect:
@@ -152,7 +152,7 @@ func Main(args []string) int {
 
 	// gui is what is left: it opens the panel, which looks after itself from
 	// there.
-	return report(gui.Open(in.path, entries))
+	return report(gui.Open(in.path, runbookfile.Here(entries)))
 }
 
 // each does the same to every named command, in the order they were named. A

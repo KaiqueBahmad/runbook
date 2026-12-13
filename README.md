@@ -20,7 +20,7 @@ services/api:
     DATABASE_URL: postgres://user:password@localhost:5432/db
 ```
 
-`run` is the only field a command needs — the rest are optional:
+`run` is the only field a command needs, for [every platform or for some](#different-commands-per-platform) — the rest are optional:
 
 - `run` — the shell command to run.
 - `description` — a one line summary, shown next to the name.
@@ -38,6 +38,21 @@ db/reset:
     createdb app
     psql app < schema.sql
 ```
+
+### Different commands per platform
+
+When a command is not the same everywhere, `run` is the default and a platform that needs something else gets a `run` of its own:
+
+```yaml
+app/build:
+  run: go build -o bin/app
+  run.windows: go build -o bin/app.exe
+
+db/backup:
+  run.unix: ./scripts/backup.sh
+```
+
+The platforms are `run.linux`, `run.macos`, `run.windows`, and `run.unix` for everything but Windows. The most specific one wins: the platform's own, then `run.unix`, then `run`. A command with none that fits, like `db/backup` on Windows, is left out of `runbook list` and the GUI there, and running it by name says it has no `run` for that platform. The shell is `sh` on Unix and `cmd.exe` on Windows. Only `run` can be written per platform; the other fields are shared.
 
 ## Why
 

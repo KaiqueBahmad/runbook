@@ -43,11 +43,22 @@ to be standing in.
 
   <name>       what the command is called. Slashes group commands into folders
                and are part of the name: the first one above is "services/api".
-  run          required. The shell command, handed to sh -c. One that does
-               not fit on a line is written as a "|", with the lines of the
-               command indented under it, as db/reset is above. They are run
-               as written, comments and blank lines and all. A "|" anywhere
-               else on the line is the shell's pipe, not a block.
+  run          required, unless there is a run.<platform>. The shell command,
+               handed to sh -c. One that does not fit on a line is written as
+               a "|", with the lines of the command indented under it, as
+               db/reset is above. They are run as written, comments and blank
+               lines and all. A "|" anywhere else on the line is the shell's
+               pipe, not a block.
+               On Windows the shell is cmd.exe /c instead.
+  run.<platform>
+               optional. The command on one platform, in place of run:
+               run.linux, run.macos, run.windows, or run.unix for all but
+               Windows. The platform's own wins, then run.unix, then run. So
+               use run alone for what works everywhere, and run.unix rather
+               than run for what would not work on Windows. With one of these
+               run itself can be left out; where none fits, list does not show
+               the command and using its name is an error. No other field can
+               be written per platform.
   description  optional. One line, which runbook list shows.
   dir          optional. Where to run it, relative to the directory the
                runbook.yml is in. Without it, the command runs in the
