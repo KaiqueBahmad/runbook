@@ -79,9 +79,17 @@ Runbook replaces that ritual with a single file and a single window.
 
 ## Install
 
-On Debian or Ubuntu, download the `.deb` from the
-[latest release](https://github.com/kaiquebahmad/runbook/releases/latest) and install it,
-which also sets up the bash and fish completion:
+On Debian or Ubuntu, install the `.deb` of the latest release, which also sets up
+the bash and fish completion:
+
+```
+curl -fsSL https://raw.githubusercontent.com/kaiquebahmad/runbook/main/install.sh | sh
+```
+
+The script checks the `.deb` against the checksums the release published and
+installs it with `sudo apt`, which asks for your password. `RUNBOOK_VERSION=v0.8.0`
+installs that version instead. Or download the `.deb` from the
+[latest release](https://github.com/kaiquebahmad/runbook/releases/latest) and install it yourself:
 
 ```
 sudo apt install ./runbook_*_amd64.deb

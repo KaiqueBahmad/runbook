@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+- `install.sh` installs the latest `.deb` with `curl -fsSL https://raw.githubusercontent.com/kaiquebahmad/runbook/main/install.sh | sh`, after checking it against the checksums the release published. `RUNBOOK_VERSION` picks another version
+
 ## [0.8.0] - 2026-12-13
 
 ### Added
